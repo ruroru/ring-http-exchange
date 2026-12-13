@@ -4,13 +4,14 @@
            (java.io File FileInputStream InputStream OutputStream)
            (java.nio.charset StandardCharsets)))
 
+(defn- add-header [^Headers h k v]
+  (.add h
+        (if (string? k) k (name k))
+        (if (string? v) v (str v)))
+  h)
+
 (defn- set-response-headers [^Headers response-headers resp-headers]
-  (reduce-kv (fn [^Headers h k v]
-               (.add h
-                     (if (string? k) k (name k))
-                     (if (string? v) v (str v)))
-               h)
-             response-headers resp-headers))
+  (reduce-kv add-header response-headers resp-headers))
 
 (defn- send-file [^HttpExchange exchange ^OutputStream out body headers status]
   (with-open [in ^InputStream (FileInputStream. ^File body)
@@ -115,15 +116,13 @@
     (send-response exchange (.getResponseBody exchange) (:body response) (:headers response) (:status response 200))
     (send-error exchange)))
 
-(defn create-async-response [^HttpExchange exchange]
-  (fn [response]
-    (if response
-      (send-response exchange (.getResponseBody exchange) (response :body) (response :headers) (response :status 200))
-      (send-error exchange))))
+(defn send-async-exchange-response [^HttpExchange exchange response]
+  (if response
+    (send-response exchange (.getResponseBody exchange) (response :body) (response :headers) (response :status 200))
+    (send-error exchange)))
 
-(defn create-async-record-response [^HttpExchange exchange]
-  (fn [response]
-    (if response
-      (send-response exchange (.getResponseBody exchange) (:body response) (:headers response) (:status response 200))
-      (send-error exchange))))
+(defn send-async-record-exchange-response [^HttpExchange exchange response]
+  (if response
+    (send-response exchange (.getResponseBody exchange) (:body response) (:headers response) (:status response 200))
+    (send-error exchange)))
 

@@ -13,31 +13,43 @@
          (logger/error (.getMessage ^Throwable t))
          error-response)))
 
-(defn get-async-exchange-response
-  ([handler executor request-map res-fn]
-   (let [cf   (CompletableFuture.)
-         work (fn []
-                (try
-                  (handler request-map
-                           (fn [res] (.complete cf res))
-                           (fn [_]   (.complete cf :error)))
-                  (catch Throwable _
-                    (.complete cf :error))))]
-     (if executor
-       (.execute ^Executor executor ^Runnable work)
-       (work))
-     (let [result (.get cf)]
-       (if (= result :error)
-         (res-fn error-response)
-         (res-fn result))))))
+(deftype AsyncResolve [^CompletableFuture cf]
+  clojure.lang.IFn
+  (invoke [_ res] (.complete cf res)))
 
-(defn get-future-exchange-response [handler request-map res-fn]
+(deftype AsyncReject [^CompletableFuture cf]
+  clojure.lang.IFn
+  (invoke [_ _] (.complete cf :error)))
+
+(deftype AsyncWork [handler request-map ^CompletableFuture cf]
+  Runnable
+  (run [_]
+    (try
+      (handler request-map
+               (AsyncResolve. cf)
+               (AsyncReject. cf))
+      (catch Throwable _
+        (.complete cf :error)))))
+
+(defn get-async-exchange-response
+  [handler executor request-map exchange response-fn]
+  (let [cf   (CompletableFuture.)
+        work (AsyncWork. handler request-map cf)]
+    (if executor
+      (.execute ^Executor executor work)
+      (.run work))
+    (let [result (.get cf)]
+      (if (= result :error)
+        (response-fn exchange error-response)
+        (response-fn exchange result)))))
+
+(defn get-future-exchange-response [handler request-map exchange response-fn]
   (try
     (let [^CompletableFuture cf (handler request-map)
           result (.get cf)]
       (if result
-        (res-fn result)
-        (res-fn error-response)))
+        (response-fn exchange result)
+        (response-fn exchange error-response)))
     (catch Throwable t
       (logger/error (.getMessage ^Throwable t))
-      (res-fn error-response))))
+      (response-fn exchange error-response))))

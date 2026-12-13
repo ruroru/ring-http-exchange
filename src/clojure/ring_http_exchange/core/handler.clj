@@ -10,22 +10,24 @@
   (handle [_ exchange]
     (response-fn exchange (create-response-fn handler (request-map-fn host port exchange)))))
 
-(deftype AsyncHandler [host port handler executor create-response-fn request-map-fn]
+(deftype AsyncHandler [host port handler executor response-fn request-map-fn]
   HttpHandler
   (handle [_ exchange]
     (handler/get-async-exchange-response
       handler
       executor
       (request-map-fn host port exchange)
-      (create-response-fn exchange))))
+      exchange
+      response-fn)))
 
-(deftype FutureHandler [host port handler create-response-fn request-map-fn]
+(deftype FutureHandler [host port handler response-fn request-map-fn]
   HttpHandler
   (handle [_ exchange]
     (handler/get-future-exchange-response
       handler
       (request-map-fn host port exchange)
-      (create-response-fn exchange))))
+      exchange
+      response-fn)))
 
 (defn- filter-request-map-fn [request-map-fn request-map-fields]
   (if request-map-fields
@@ -44,8 +46,8 @@
   [host port handler executor record-support? request-map-fields]
   (let [req-fn (filter-request-map-fn request/get-http-exchange-request-map request-map-fields)]
     (if record-support?
-      (AsyncHandler. host port handler executor response/create-async-record-response req-fn)
-      (AsyncHandler. host port handler executor response/create-async-response req-fn))))
+      (AsyncHandler. host port handler executor response/send-async-record-exchange-response req-fn)
+      (AsyncHandler. host port handler executor response/send-async-exchange-response req-fn))))
 
 (defn sync-secure-handler
   [host port handler record-support? request-map-fields]
@@ -58,8 +60,8 @@
   [host port handler executor record-support? request-map-fields]
   (let [req-fn (filter-request-map-fn request/get-https-exchange-request-map request-map-fields)]
     (if record-support?
-      (AsyncHandler. host port handler executor response/create-async-record-response req-fn)
-      (AsyncHandler. host port handler executor response/create-async-response req-fn))))
+      (AsyncHandler. host port handler executor response/send-async-record-exchange-response req-fn)
+      (AsyncHandler. host port handler executor response/send-async-exchange-response req-fn))))
 
 (defn sync-secure-handler-with-certs
   [host port handler record-support? request-map-fields]
@@ -72,26 +74,26 @@
   [host port handler executor record-support? request-map-fields]
   (let [req-fn (filter-request-map-fn request/get-https-client-cert-exchange-request-map request-map-fields)]
     (if record-support?
-      (AsyncHandler. host port handler executor response/create-async-record-response req-fn)
-      (AsyncHandler. host port handler executor response/create-async-response req-fn))))
+      (AsyncHandler. host port handler executor response/send-async-record-exchange-response req-fn)
+      (AsyncHandler. host port handler executor response/send-async-exchange-response req-fn))))
 
 (defn future-not-secure-handler
   [host port handler record-support? request-map-fields]
   (let [req-fn (filter-request-map-fn request/get-http-exchange-request-map request-map-fields)]
     (if record-support?
-      (FutureHandler. host port handler response/create-async-record-response req-fn)
-      (FutureHandler. host port handler response/create-async-response req-fn))))
+      (FutureHandler. host port handler response/send-async-record-exchange-response req-fn)
+      (FutureHandler. host port handler response/send-async-exchange-response req-fn))))
 
 (defn future-secure-handler
   [host port handler record-support? request-map-fields]
   (let [req-fn (filter-request-map-fn request/get-https-exchange-request-map request-map-fields)]
     (if record-support?
-      (FutureHandler. host port handler response/create-async-record-response req-fn)
-      (FutureHandler. host port handler response/create-async-response req-fn))))
+      (FutureHandler. host port handler response/send-async-record-exchange-response req-fn)
+      (FutureHandler. host port handler response/send-async-exchange-response req-fn))))
 
 (defn future-secure-handler-with-certs
   [host port handler record-support? request-map-fields]
   (let [req-fn (filter-request-map-fn request/get-https-client-cert-exchange-request-map request-map-fields)]
     (if record-support?
-      (FutureHandler. host port handler response/create-async-record-response req-fn)
-      (FutureHandler. host port handler response/create-async-response req-fn))))
+      (FutureHandler. host port handler response/send-async-record-exchange-response req-fn)
+      (FutureHandler. host port handler response/send-async-exchange-response req-fn))))

@@ -226,8 +226,7 @@
         expected-request-map {
                               :protocol       "HTTP/1.1",
                               :remote-addr    "127.0.0.1",
-                              :headers        {"Content-length" "0",
-                                               "Host"           "localhost:8085"},
+                              :headers        {"Host"           "localhost:8085"},
                               :server-port    8085, :uri "/",
                               :server-name    "127.0.0.1",
                               :query-string   nil,
@@ -238,8 +237,7 @@
 (deftest test-request-map-head-request
   (let [server-config {:host "localhost"
                        :port 8084}
-        expected-request-map {:headers        {"Content-length" "0"
-                                               "Host"           "localhost:8084"}
+        expected-request-map {:headers        {"Host"           "localhost:8084"}
                               :protocol       "HTTP/1.1"
                               :query-string   nil
                               :remote-addr    "127.0.0.1"
